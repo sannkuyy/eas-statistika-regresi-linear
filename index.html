@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Regresi Linear Sederhana</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-emerald-500 to-teal-600 p-6 font-sans">
+
+<div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white text-center">
+        <h1 class="text-3xl font-bold">Kalkulator Regresi Linear Sederhana</h1>
+        <p class="text-sm opacity-90 mt-1">
+            Menghitung hubungan antara variabel X dan Y
+        </p>
+    </div>
+
+    <!-- Content -->
+    <div class="p-6 space-y-8">
+
+        <!-- Input Data -->
+        <section>
+            <h2 class="text-xl font-semibold text-emerald-700 mb-4">
+                1. Masukkan Data Pengamatan
+            </h2>
+
+            <table class="w-full border text-center">
+                <thead class="bg-emerald-600 text-white">
+                    <tr>
+                        <th class="p-2">No</th>
+                        <th class="p-2">Variabel X</th>
+                        <th class="p-2">Variabel Y</th>
+                        <th class="p-2">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="dataBody">
+                    <tr>
+                        <td class="p-2">1</td>
+                        <td class="p-2">
+                            <input type="number" class="x-input border p-1 w-full text-center" value="10">
+                        </td>
+                        <td class="p-2">
+                            <input type="number" class="y-input border p-1 w-full text-center" value="20">
+                        </td>
+                        <td class="p-2">
+                            <button onclick="removeRow(this)" class="bg-red-500 text-white px-3 py-1 rounded">
+                                Hapus
+                            </button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="p-2">2</td>
+                        <td class="p-2">
+                            <input type="number" class="x-input border p-1 w-full text-center" value="20">
+                        </td>
+                        <td class="p-2">
+                            <input type="number" class="y-input border p-1 w-full text-center" value="35">
+                        </td>
+                        <td class="p-2">
+                            <button onclick="removeRow(this)" class="bg-red-500 text-white px-3 py-1 rounded">
+                                Hapus
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="flex gap-4 mt-4">
+                <button onclick="addRow()" class="bg-emerald-600 text-white px-4 py-2 rounded">
+                    Tambah Data
+                </button>
+                <button onclick="calculate()" class="bg-teal-600 text-white px-4 py-2 rounded">
+                    Hitung Regresi
+                </button>
+            </div>
+        </section>
+
+        <!-- Hasil -->
+        <section id="results" class="hidden space-y-4">
+            <h2 class="text-xl font-semibold text-teal-700">
+                2. Hasil Perhitungan
+            </h2>
+
+            <div class="bg-emerald-50 p-4 rounded">
+                <p class="font-semibold">Persamaan Regresi:</p>
+                <p id="equation" class="text-2xl font-bold text-emerald-700"></p>
+                <p id="rSquared" class="text-sm italic mt-2"></p>
+            </div>
+
+            <div class="bg-white p-4 border rounded">
+                <canvas id="regressionChart"></canvas>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+<script>
+let chartInstance = null;
+let regressionA = 0;
+let regressionB = 0;
+
+// Tambah baris
+function addRow() {
+    const tbody = document.getElementById('dataBody');
+    const rowCount = tbody.rows.length + 1;
+    const row = tbody.insertRow();
+
+    row.innerHTML = `
+        <td class="p-2">${rowCount}</td>
+        <td class="p-2"><input type="number" class="x-input border p-1 w-full text-center"></td>
+        <td class="p-2"><input type="number" class="y-input border p-1 w-full text-center"></td>
+        <td class="p-2">
+            <button onclick="removeRow(this)" class="bg-red-500 text-white px-3 py-1 rounded">
+                Hapus
+            </button>
+        </td>
+    `;
+}
+
+// Hapus baris
+function removeRow(btn) {
+    const tbody = document.getElementById('dataBody');
+    if (tbody.rows.length <= 2) return;
+
+    btn.closest('tr').remove();
+    [...tbody.rows].forEach((row, i) => row.cells[0].innerText = i + 1);
+}
+
+// Hitung regresi
+function calculate() {
+    const xInputs = document.querySelectorAll('.x-input');
+    const yInputs = document.querySelectorAll('.y-input');
+
+    let n = 0;
+    let sumX = 0, sumY = 0, sumX2 = 0, sumY2 = 0, sumXY = 0;
+    let data = [];
+
+    xInputs.forEach((input, i) => {
+        const x = parseFloat(input.value);
+        const y = parseFloat(yInputs[i].value);
+
+        if (!isNaN(x) && !isNaN(y)) {
+            n++;
+            sumX += x;
+            sumY += y;
+            sumX2 += x * x;
+            sumY2 += y * y;
+            sumXY += x * y;
+            data.push({ x, y });
+        }
+    });
+
+    if (n < 2) {
+        alert("Minimal 2 data diperlukan untuk regresi");
+        return;
+    }
+
+    const b = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+    const a = (sumY - b * sumX) / n;
+
+    const r = (n * sumXY - sumX * sumY) /
+        Math.sqrt((n * sumX2 - sumX * sumX) * (n * sumY2 - sumY * sumY));
+    const r2 = r * r;
+
+    regressionA = a;
+    regressionB = b;
+
+    document.getElementById('results').classList.remove('hidden');
+    document.getElementById('equation').innerText =
+        `Y = ${a.toFixed(2)} + ${b.toFixed(2)}X`;
+    document.getElementById('rSquared').innerText =
+        `Koefisien Determinasi (R²) = ${r2.toFixed(4)}`;
+
+    drawChart(data);
+}
+
+// Gambar grafik
+function drawChart(data) {
+    const ctx = document.getElementById('regressionChart').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+
+    const minX = Math.min(...data.map(d => d.x));
+    const maxX = Math.max(...data.map(d => d.x));
+
+    const line = [
+        { x: minX, y: regressionA + regressionB * minX },
+        { x: maxX, y: regressionA + regressionB * maxX }
+    ];
+
+    chartInstance = new Chart(ctx, {
+        type: 'scatter',
+        data: {
+            datasets: [
+                {
+                    label: 'Data Observasi',
+                    data: data,
+                    backgroundColor: '#10b981'
+                },
+                {
+                    label: 'Garis Regresi',
+                    type: 'line',
+                    data: line,
+                    borderColor: '#0f766e',
+                    borderWidth: 3,
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            scales: {
+                x: { title: { display: true, text: 'Variabel X' } },
+                y: { title: { display: true, text: 'Variabel Y' } }
+            }
+        }
+    });
+}
+</script>
+
+</body>
+</html>
